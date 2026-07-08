@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fullscreen Countdown Flip Clock</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08090c;
+      --panel: #13161c;
+      --panel-2: #1c2028;
+      --line: #303643;
+      --text: #f6f2e8;
+      --muted: #a7adba;
+      --quiet-text: rgba(246, 242, 232, 0.16);
+      --ghost-text: rgba(246, 242, 232, 0.12);
+      --ghost-border: rgba(255, 255, 255, 0.045);
+      --ghost-fill: rgba(255, 255, 255, 0.022);
+      --ghost-fill-hover: rgba(255, 255, 255, 0.07);
+      --ghost-accent: rgba(53, 208, 162, 0.08);
+      --ghost-accent-border: rgba(53, 208, 162, 0.1);
+      --accent: #35d0a2;
+      --accent-strong: #74f1c6;
+      --danger: #f06f68;
+      --shadow: rgba(0, 0, 0, 0.45);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      background:
+        radial-gradient(circle at 22% 18%, rgba(53, 208, 162, 0.16), transparent 28rem),
+        radial-gradient(circle at 78% 82%, rgba(240, 111, 104, 0.12), transparent 24rem),
+        var(--bg);
+      color: var(--text);
+    }
+
+    body {
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    button {
+      border: 0;
+      font: inherit;
+    }
+
+    .app {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      width: 100vw;
+      min-height: 100vh;
+      padding: clamp(16px, 2.5vw, 34px);
+      gap: clamp(16px, 2vw, 28px);
+    }
+
+    .topbar,
+    .bottombar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .status-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(167, 173, 186, 0.14);
+      box-shadow: 0 0 0 5px rgba(167, 173, 186, 0.025);
+      flex: 0 0 auto;
+      transition: background 180ms ease, box-shadow 180ms ease;
+    }
+
+    .status-dot.running {
+      background: rgba(53, 208, 162, 0.24);
+      box-shadow: 0 0 0 5px rgba(53, 208, 162, 0.035), 0 0 18px rgba(53, 208, 162, 0.12);
+    }
+
+    .status-dot.done {
+      background: rgba(240, 111, 104, 0.24);
+      box-shadow: 0 0 0 5px rgba(240, 111, 104, 0.035), 0 0 18px rgba(240, 111, 104, 0.12);
+    }
+
+    .title {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .title h1 {
+      margin: 0;
+      color: var(--quiet-text);
+      font-size: clamp(16px, 1.35vw, 22px);
+      font-weight: 760;
+      letter-spacing: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .title span,
+    .readout {
+      color: var(--ghost-text);
+      font-size: clamp(12px, 1vw, 14px);
+      font-weight: 600;
+    }
+
+    .clock-wrap {
+      display: grid;
+      place-items: center;
+      min-height: 0;
+    }
+
+    .clock {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center;
+      justify-content: center;
+      width: min(85vw, calc((100vh - 150px) * 2.85));
+      gap: clamp(7px, 1.25vw, 28px);
+      user-select: none;
+    }
+
+    .digit {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      min-width: 0;
+      aspect-ratio: 0.72;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      background: linear-gradient(180deg, #262a33 0%, #14171f 100%);
+      box-shadow:
+        0 26px 60px var(--shadow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+      color: var(--text);
+      font-size: clamp(54px, 18vw, 340px);
+      font-weight: 850;
+      line-height: 1;
+      letter-spacing: 0;
+      overflow: hidden;
+      transform: translateZ(0);
+    }
+
+    .digit::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), transparent 48%, rgba(0, 0, 0, 0.34) 50%, transparent 52%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .digit::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 2px;
+      background: rgba(0, 0, 0, 0.55);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+      z-index: 3;
+      transform: translateY(-1px);
+    }
+
+    .digit span {
+      position: relative;
+      z-index: 1;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .digit.flip {
+      animation: lift 340ms cubic-bezier(.22, .8, .22, 1);
+    }
+
+    .digit.flip span {
+      animation: numberPop 340ms cubic-bezier(.22, .8, .22, 1);
+    }
+
+    @keyframes lift {
+      0% { transform: perspective(900px) rotateX(0deg); }
+      46% { transform: perspective(900px) rotateX(-8deg); filter: brightness(1.16); }
+      100% { transform: perspective(900px) rotateX(0deg); }
+    }
+
+    @keyframes numberPop {
+      0% { transform: translateY(-8%); opacity: 0.2; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    .colon {
+      display: grid;
+      gap: clamp(16px, 3vw, 38px);
+      padding: 0 clamp(2px, 0.4vw, 6px);
+    }
+
+    .colon::before,
+    .colon::after {
+      content: "";
+      width: clamp(9px, 2vw, 24px);
+      height: clamp(9px, 2vw, 24px);
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 26px rgba(53, 208, 162, 0.44);
+    }
+
+    .controls,
+    .presets {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .presets {
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn,
+    .preset {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      border: 1px solid var(--ghost-border);
+      border-radius: 8px;
+      color: var(--quiet-text);
+      background: var(--ghost-fill);
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.08);
+      cursor: pointer;
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, color 160ms ease;
+      white-space: nowrap;
+    }
+
+    .btn {
+      gap: 8px;
+      min-width: 104px;
+      padding: 0 18px;
+      font-weight: 760;
+    }
+
+    .preset {
+      min-width: 0;
+      min-height: 26px;
+      padding: 0 8px;
+      border-radius: 999px;
+      color: var(--ghost-text);
+      font-size: 11px;
+      font-weight: 720;
+    }
+
+    .btn:hover,
+    .preset:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: rgba(246, 242, 232, 0.58);
+      background: var(--ghost-fill-hover);
+    }
+
+    .btn:active,
+    .preset:active {
+      transform: translateY(0);
+    }
+
+    .btn.primary {
+      background: var(--ghost-accent);
+      color: rgba(246, 242, 232, 0.18);
+      border-color: var(--ghost-accent-border);
+    }
+
+    .btn.primary:hover {
+      background: rgba(53, 208, 162, 0.24);
+      color: rgba(6, 17, 14, 0.82);
+    }
+
+    .preset.active {
+      color: rgba(246, 242, 232, 0.18);
+      background: var(--ghost-accent);
+      border-color: var(--ghost-accent-border);
+    }
+
+    .icon {
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .finished .digit {
+      border-color: rgba(240, 111, 104, 0.42);
+      box-shadow:
+        0 26px 60px var(--shadow),
+        0 0 44px rgba(240, 111, 104, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+    }
+
+    .finished .colon::before,
+    .finished .colon::after {
+      background: var(--danger);
+      box-shadow: 0 0 26px rgba(240, 111, 104, 0.44);
+    }
+
+    :fullscreen .app {
+      padding: clamp(16px, 2.2vw, 32px);
+    }
+
+    :fullscreen .topbar {
+      opacity: 0.42;
+      transition: opacity 180ms ease;
+    }
+
+    :fullscreen .topbar:hover {
+      opacity: 1;
+    }
+
+    @media (max-width: 760px) {
+      body {
+        overflow: auto;
+      }
+
+      .app {
+        min-height: 100svh;
+        grid-template-rows: auto minmax(260px, 1fr) auto;
+      }
+
+      .topbar,
+      .bottombar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+      }
+
+      .btn {
+        width: 100%;
+        min-width: 0;
+        padding-inline: 10px;
+      }
+
+      .clock {
+        width: min(92vw, calc((100svh - 210px) * 2.85));
+        gap: clamp(5px, 1.2vw, 10px);
+      }
+
+      .digit {
+        font-size: clamp(42px, 17vw, 92px);
+      }
+
+      .colon {
+        gap: 14px;
+      }
+
+      .preset {
+        flex: 0 1 auto;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .clock {
+        width: min(94vw, calc((100svh - 220px) * 2.85));
+      }
+
+      .digit {
+        font-size: clamp(36px, 16vw, 72px);
+      }
+
+      .colon::before,
+      .colon::after {
+        width: 7px;
+        height: 7px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <header class="topbar">
+      <div class="brand" aria-live="polite">
+        <span class="status-dot" id="statusDot"></span>
+        <div class="title">
+          <h1>Countdown Flip Clock</h1>
+          <span id="statusText">Ready at 40 minutes</span>
+        </div>
+      </div>
+      <div class="controls" aria-label="Timer controls">
+        <button class="btn primary" type="button" id="startBtn">
+          <span class="icon" aria-hidden="true">▶</span>
+          <span>Start</span>
+        </button>
+        <button class="btn" type="button" id="resetBtn">
+          <span class="icon" aria-hidden="true">↺</span>
+          <span>Reset</span>
+        </button>
+        <button class="btn" type="button" id="fullscreenBtn">
+          <span class="icon" aria-hidden="true">⛶</span>
+          <span>Full</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="clock-wrap" aria-label="Countdown clock">
+      <div class="clock" id="clock" aria-live="polite" aria-atomic="true">
+        <div class="digit" data-index="0"><span>4</span></div>
+        <div class="digit" data-index="1"><span>0</span></div>
+        <div class="colon" aria-hidden="true"></div>
+        <div class="digit" data-index="2"><span>0</span></div>
+        <div class="digit" data-index="3"><span>0</span></div>
+      </div>
+    </section>
+
+    <footer class="bottombar">
+      <div class="readout" id="selectedText">Reset target: 40 minutes</div>
+      <nav class="presets" aria-label="Reset time presets" id="presetButtons"></nav>
+    </footer>
+  </main>
+
+  <script>
+    const presets = [
+      { label: "40 min", seconds: 40 * 60 },
+      { label: "35 min", seconds: 35 * 60 },
+      { label: "30 min", seconds: 30 * 60 },
+      { label: "20 min", seconds: 20 * 60 },
+      { label: "15 min", seconds: 15 * 60 },
+      { label: "10 min", seconds: 10 * 60 },
+      { label: "5 min", seconds: 5 * 60 },
+      { label: "2 min", seconds: 2 * 60 }
+    ];
+
+    const app = document.getElementById("app");
+    const clock = document.getElementById("clock");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const selectedText = document.getElementById("selectedText");
+    const startBtn = document.getElementById("startBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const fullscreenBtn = document.getElementById("fullscreenBtn");
+    const presetButtons = document.getElementById("presetButtons");
+    const digitEls = Array.from(document.querySelectorAll(".digit"));
+
+    let selectedSeconds = presets[0].seconds;
+    let remainingSeconds = selectedSeconds;
+    let running = false;
+    let finished = false;
+    let endAt = 0;
+    let timerId = null;
+    let previousDisplay = "";
+
+    function pluralMinute(seconds) {
+      const minutes = Math.round(seconds / 60);
+      return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+    }
+
+    function formatTime(totalSeconds) {
+      const safeSeconds = Math.max(0, totalSeconds);
+      const minutes = Math.floor(safeSeconds / 60);
+      const seconds = safeSeconds % 60;
+      return `${String(minutes).padStart(2, "0")}${String(seconds).padStart(2, "0")}`;
+    }
+
+    function updateDigits(totalSeconds, animate = true) {
+      const display = formatTime(totalSeconds);
+      digitEls.forEach((digit, index) => {
+        const span = digit.querySelector("span");
+        if (span.textContent !== display[index]) {
+          span.textContent = display[index];
+          if (animate) {
+            digit.classList.remove("flip");
+            void digit.offsetWidth;
+            digit.classList.add("flip");
+          }
+        }
+      });
+      previousDisplay = display;
+      clock.setAttribute("aria-label", `${display.slice(0, 2)} minutes and ${display.slice(2)} seconds remaining`);
+    }
+
+    function setStatus() {
+      statusDot.classList.toggle("running", running);
+      statusDot.classList.toggle("done", finished);
+      app.classList.toggle("finished", finished);
+
+      const icon = startBtn.querySelector(".icon");
+      const label = startBtn.querySelector("span:last-child");
+      icon.textContent = running ? "Ⅱ" : "▶";
+      label.textContent = running ? "Pause" : "Start";
+
+      if (finished) {
+        statusText.textContent = "Finished at 0";
+      } else if (running) {
+        statusText.textContent = "Counting down";
+      } else {
+        statusText.textContent = `Ready at ${pluralMinute(selectedSeconds)}`;
+      }
+
+      selectedText.textContent = `Reset target: ${pluralMinute(selectedSeconds)}`;
+    }
+
+    function stopTicker() {
+      if (timerId) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function tick() {
+      remainingSeconds = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      updateDigits(remainingSeconds);
+      if (remainingSeconds <= 0) {
+        running = false;
+        finished = true;
+        stopTicker();
+        setStatus();
+      }
+    }
+
+    function startTimer() {
+      if (remainingSeconds <= 0) {
+        remainingSeconds = selectedSeconds;
+        finished = false;
+        updateDigits(remainingSeconds, false);
+      }
+      running = true;
+      finished = false;
+      endAt = Date.now() + remainingSeconds * 1000;
+      stopTicker();
+      timerId = window.setInterval(tick, 250);
+      tick();
+      setStatus();
+    }
+
+    function pauseTimer() {
+      running = false;
+      stopTicker();
+      tick();
+      setStatus();
+    }
+
+    function resetTimer(seconds = selectedSeconds) {
+      selectedSeconds = seconds;
+      remainingSeconds = selectedSeconds;
+      running = false;
+      finished = false;
+      stopTicker();
+      updateDigits(remainingSeconds, previousDisplay !== "");
+      setActivePreset();
+      setStatus();
+    }
+
+    function setActivePreset() {
+      Array.from(presetButtons.children).forEach(button => {
+        button.classList.toggle("active", Number(button.dataset.seconds) === selectedSeconds);
+      });
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          const root = document.documentElement;
+          if (root.requestFullscreen) {
+            await root.requestFullscreen({ navigationUI: "hide" });
+          } else if (root.webkitRequestFullscreen) {
+            root.webkitRequestFullscreen();
+          }
+        } else if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      } catch (error) {
+        statusText.textContent = "Fullscreen blocked by this browser";
+      }
+    }
+
+    presets.forEach(preset => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "preset";
+      button.dataset.seconds = String(preset.seconds);
+      button.textContent = preset.label;
+      button.addEventListener("click", () => resetTimer(preset.seconds));
+      presetButtons.append(button);
+    });
+
+    startBtn.addEventListener("click", () => {
+      if (running) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    });
+
+    resetBtn.addEventListener("click", () => resetTimer());
+    fullscreenBtn.addEventListener("click", toggleFullscreen);
+
+    document.addEventListener("fullscreenchange", () => {
+      const label = fullscreenBtn.querySelector("span:last-child");
+      label.textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? "Exit" : "Full";
+    });
+
+    document.addEventListener("webkitfullscreenchange", () => {
+      const label = fullscreenBtn.querySelector("span:last-child");
+      label.textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? "Exit" : "Full";
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.target instanceof HTMLButtonElement) return;
+      if (event.code === "Space") {
+        event.preventDefault();
+        running ? pauseTimer() : startTimer();
+      }
+      if (event.key.toLowerCase() === "r") {
+        resetTimer();
+      }
+      if (event.key.toLowerCase() === "f") {
+        toggleFullscreen();
+      }
+    });
+
+    resetTimer(selectedSeconds);
+  </script>
+</body>
+</html>
